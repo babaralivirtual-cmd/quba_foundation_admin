@@ -1,0 +1,2721 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Quba Foundation Admin Panel</title>
+    <!-- Firebase CDN -->
+    <script src="firebase-app-compat.js"></script>
+    <script src="firebase-auth-compat.js"></script>
+    <script src="firebase-firestore-compat.js"></script>
+    <!-- jsPDF for PDF generation -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script>
+        // Make jsPDF available globally
+        window.jsPDF = window.jspdf.jsPDF;
+        // Firebase configuration
+        const firebaseConfig = {
+            apiKey: "AIzaSyCi48HzwqXDxY6ImBsp7V2nvi1HkD2ygHw",
+            authDomain: "quba-foundation-f6f6b.firebaseapp.com",
+            projectId: "quba-foundation-f6f6b",
+            storageBucket: "quba-foundation-f6f6b.firebasestorage.app",
+            messagingSenderId: "776546095925",
+            appId: "1:776546095925:android:fc904b8ea2523fd713f27c"
+        };
+
+        // Initialize Firebase
+        firebase.initializeApp(firebaseConfig);
+        const auth = firebase.auth();
+        const db = firebase.firestore();
+
+        window.firebaseApp = {
+            auth: auth,
+            db: db,
+            signInWithEmailAndPassword: auth.signInWithEmailAndPassword.bind(auth),
+            signOut: auth.signOut.bind(auth),
+            onAuthStateChanged: auth.onAuthStateChanged.bind(auth),
+            collection: db.collection.bind(db),
+            getDocs: (query) => query.get(),
+            updateDoc: (docRef, data) => docRef.update(data),
+            doc: db.doc.bind(db),
+            addDoc: (collectionRef, data) => collectionRef.add(data),
+            deleteDoc: (docRef) => docRef.delete(),
+            query: db.collection.bind(db),
+            orderBy: (field, direction) => ({ orderBy: { field, direction } }),
+            where: (field, op, value) => ({ where: { field, op, value } })
+        };
+    </script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            color: #2d3748;
+            line-height: 1.6;
+        }
+
+        .header {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            color: #2d3748;
+            padding: 1rem 0;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+
+        .header-content {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 0 2rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .header h1 {
+            font-size: 1.5rem;
+            font-weight: 700;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin: 0;
+        }
+
+        .user-info {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+        }
+
+        .current-user {
+            font-size: 0.9rem;
+            color: #4a5568;
+            font-weight: 500;
+
+            span {
+                color: #667eea;
+                font-weight: 600;
+            }
+        }
+
+        .logout-btn {
+            background: linear-gradient(135deg, #f56565, #e53e3e);
+            border: none;
+            color: white;
+            padding: 0.5rem 1rem;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 500;
+            font-size: 0.9rem;
+            transition: all 0.2s ease;
+            box-shadow: 0 2px 4px rgba(245, 101, 101, 0.2);
+        }
+
+        .logout-btn:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 4px 8px rgba(245, 101, 101, 0.3);
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 2rem;
+        }
+
+        .nav-tabs {
+            display: flex;
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border-radius: 16px;
+            margin-bottom: 2rem;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+            overflow: hidden;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .nav-tab {
+            flex: 1;
+            padding: 1rem 2rem;
+            text-align: center;
+            cursor: pointer;
+            border: none;
+            background: transparent;
+            transition: all 0.3s ease;
+            font-weight: 600;
+            font-size: 0.95rem;
+            color: #4a5568;
+            position: relative;
+        }
+
+        .nav-tab:hover {
+            background: rgba(102, 126, 234, 0.05);
+            color: #667eea;
+        }
+
+        .nav-tab.active {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+            box-shadow: 0 4px 16px rgba(102, 126, 234, 0.3);
+        }
+
+        .nav-tab.active::after {
+            content: '';
+            position: absolute;
+            bottom: 0;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 30px;
+            height: 3px;
+            background: white;
+            border-radius: 2px;
+        }
+
+        .tab-content {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border-radius: 16px;
+            padding: 2rem;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 1.5rem;
+            margin-bottom: 2rem;
+        }
+
+        .dashboard-card {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 2rem;
+            border-radius: 16px;
+            text-align: center;
+            box-shadow: 0 8px 32px rgba(102, 126, 234, 0.3);
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .dashboard-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: linear-gradient(135deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0));
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+
+        .dashboard-card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 12px 40px rgba(102, 126, 234, 0.4);
+        }
+
+        .dashboard-card.clickable {
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .dashboard-card.clickable:hover {
+            transform: translateY(-6px);
+            box-shadow: 0 16px 48px rgba(102, 126, 234, 0.4);
+        }
+
+        .dashboard-card.clickable:active {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 24px rgba(102, 126, 234, 0.3);
+        }
+
+        .card-action {
+            font-size: 0.8rem;
+            opacity: 0.7;
+            margin-top: 0.5rem;
+            font-weight: 500;
+            text-align: center;
+        }
+
+        .dashboard-card.clickable:hover .card-action {
+            opacity: 1;
+            color: rgba(255, 255, 255, 0.9);
+        }
+
+        .section-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 2rem;
+            flex-wrap: wrap;
+            gap: 1rem;
+        }
+
+        .section-header h2 {
+            font-size: 1.8rem;
+            color: #2d3748;
+            font-weight: 700;
+            margin: 0;
+        }
+
+        .btn {
+            padding: 0.75rem 1.5rem;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 0.95rem;
+            transition: all 0.2s ease;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+
+        .btn:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.15);
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: linear-gradient(135deg, #5a6fd8, #6b46a3);
+        }
+
+        .btn-success {
+            background: linear-gradient(135deg, #48bb78, #38a169);
+            color: white;
+        }
+
+        .btn-success:hover {
+            background: linear-gradient(135deg, #38a169, #2f855a);
+        }
+
+        .btn-danger {
+            background: linear-gradient(135deg, #f56565, #e53e3e);
+            color: white;
+        }
+
+        .btn-danger:hover {
+            background: linear-gradient(135deg, #e53e3e, #c53030);
+        }
+
+        .btn-secondary {
+            background: #e2e8f0;
+            color: #4a5568;
+        }
+
+        .btn-secondary:hover {
+            background: #cbd5e0;
+        }
+
+        .btn-info {
+            background: linear-gradient(135deg, #4299e1, #3182ce);
+            color: white;
+        }
+
+        .btn-info:hover {
+            background: linear-gradient(135deg, #3182ce, #2c5282);
+        }
+
+        /* Critical Mobile Table Fixes */
+        @media (max-width: 768px) {
+            .table-container {
+                overflow-x: auto !important;
+                -webkit-overflow-scrolling: touch !important;
+                background: white;
+                border-radius: 8px;
+                box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+                margin: 0 -1rem !important; /* Extend to screen edges */
+                padding: 0 1rem !important;
+                width: calc(100% + 2rem) !important;
+                max-width: none !important;
+            }
+
+            .table {
+                width: 100% !important;
+                border-collapse: collapse !important;
+                margin: 0 !important;
+                min-width: 750px !important; /* Ensure all columns fit */
+                font-size: 0.875rem !important;
+            }
+
+            .table th,
+            .table td {
+                padding: 0.75rem 0.5rem !important;
+                text-align: left !important;
+                border-bottom: 1px solid #e2e8f0 !important;
+                white-space: nowrap !important;
+                min-width: 90px !important; /* Minimum column width */
+            }
+
+            .table th {
+                background: linear-gradient(135deg, #f7fafc, #edf2f7) !important;
+                font-weight: 600 !important;
+                color: #2d3748 !important;
+                font-size: 0.8rem !important;
+                text-transform: uppercase !important;
+                letter-spacing: 0.05em !important;
+                position: sticky !important;
+                top: 0 !important;
+                z-index: 10 !important;
+            }
+        }
+
+        .table-container {
+            overflow-x: auto;
+            -webkit-overflow-scrolling: touch;
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+        }
+
+        .table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 0;
+            min-width: 600px;
+        }
+
+        .table th,
+        .table td {
+            padding: 1rem;
+            text-align: left;
+            border-bottom: 1px solid #e2e8f0;
+            white-space: nowrap;
+        }
+
+        .table th {
+            background: linear-gradient(135deg, #f7fafc, #edf2f7);
+            font-weight: 600;
+            color: #2d3748;
+            font-size: 0.9rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            position: sticky;
+            top: 0;
+            z-index: 10;
+        }
+
+        .table tr:hover {
+            background-color: #f8fafc;
+        }
+
+        .table tr:last-child td {
+            border-bottom: none;
+        }
+
+        .table tr.clickable {
+            cursor: pointer;
+            transition: background-color 0.2s ease;
+        }
+
+        .table tr.clickable:hover {
+            background-color: #edf2f7;
+        }
+
+        .status-badge {
+            padding: 0.375rem 0.75rem;
+            border-radius: 20px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.025em;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.25rem;
+        }
+
+        .status-active {
+            background: linear-gradient(135deg, #c6f6d5, #9ae6b4);
+            color: #22543d;
+        }
+
+        .status-inactive {
+            background: linear-gradient(135deg, #fed7d7, #feb2b2);
+            color: #742a2a;
+        }
+
+        .status-generated {
+            background: linear-gradient(135deg, #c6f6d5, #9ae6b4);
+            color: #22543d;
+        }
+
+        .status-pending {
+            background: linear-gradient(135deg, #fef5e7, #fdeaa7);
+            color: #744210;
+        }
+
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.6);
+            backdrop-filter: blur(4px);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+            animation: modalFadeIn 0.2s ease-out;
+        }
+
+        @keyframes modalFadeIn {
+            from {
+                opacity: 0;
+            }
+
+            to {
+                opacity: 1;
+            }
+        }
+
+        .modal.show {
+            display: flex;
+        }
+
+        .modal-content {
+            background: white;
+            border-radius: 16px;
+            padding: 2rem;
+            width: 90%;
+            max-width: 500px;
+            max-height: 90vh;
+            overflow-y: auto;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            animation: modalSlideIn 0.3s ease-out;
+            position: relative;
+        }
+
+        @keyframes modalSlideIn {
+            from {
+                opacity: 0;
+                transform: translateY(-20px) scale(0.95);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0) scale(1);
+            }
+        }
+
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1.5rem;
+            padding-bottom: 1rem;
+            border-bottom: 1px solid #e2e8f0;
+        }
+
+        .modal-header h3 {
+            margin: 0;
+            color: #2d3748;
+            font-size: 1.25rem;
+            font-weight: 700;
+        }
+
+        .modal-close {
+            background: none;
+            border: none;
+            font-size: 1.5rem;
+            cursor: pointer;
+            color: #a0aec0;
+            transition: color 0.2s ease;
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .modal-close:hover {
+            color: #2d3748;
+            background: #f7fafc;
+        }
+
+        .form-group {
+            margin-bottom: 1.5rem;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 0.5rem;
+            font-weight: 600;
+            color: #2d3748;
+            font-size: 0.9rem;
+        }
+
+        .form-group input,
+        .form-group select {
+            width: 100%;
+            padding: 0.75rem 1rem;
+            border: 2px solid #e2e8f0;
+            border-radius: 8px;
+            font-size: 1rem;
+            transition: all 0.2s ease;
+            background: #f8fafc;
+        }
+
+        .form-group input:focus,
+        .form-group select:focus {
+            outline: none;
+            border-color: #667eea;
+            background: white;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+
+        .form-actions {
+            display: flex;
+            gap: 0.75rem;
+            justify-content: flex-end;
+            margin-top: 2rem;
+            padding-top: 1.5rem;
+            border-top: 1px solid #e2e8f0;
+        }
+
+        .login-container {
+            max-width: 420px;
+            margin: 5rem auto;
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            padding: 2.5rem;
+            border-radius: 16px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.2);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .login-container h2 {
+            text-align: center;
+            margin-bottom: 2rem;
+            color: #2d3748;
+            font-size: 1.5rem;
+            font-weight: 700;
+        }
+
+        .login-container .form-group {
+            margin-bottom: 1.5rem;
+        }
+
+        .login-container .btn {
+            width: 100%;
+            padding: 0.875rem;
+            font-size: 1rem;
+            font-weight: 600;
+            margin-top: 1rem;
+        }
+
+        .alert {
+            padding: 1rem 1.25rem;
+            border-radius: 8px;
+            margin-bottom: 1.5rem;
+            font-weight: 500;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .alert-success {
+            background: linear-gradient(135deg, #c6f6d5, #9ae6b4);
+            color: #22543d;
+            border: 1px solid #68d391;
+        }
+
+        .alert-error {
+            background: linear-gradient(135deg, #fed7d7, #feb2b2);
+            color: #742a2a;
+            border: 1px solid #fc8181;
+        }
+
+        .submission-item {
+            border: 1px solid #e2e8f0;
+            border-radius: 12px;
+            padding: 1.5rem;
+            margin-bottom: 1rem;
+            background: white;
+            transition: all 0.2s ease;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+        }
+
+        .submission-item:hover {
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+            transform: translateY(-1px);
+        }
+
+        .submission-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 1rem;
+            flex-wrap: wrap;
+            gap: 1rem;
+        }
+
+        .submission-info {
+            flex: 1;
+            min-width: 200px;
+        }
+
+        .submission-info strong {
+            font-size: 1.1rem;
+            color: #2d3748;
+            display: block;
+            margin-bottom: 0.25rem;
+        }
+
+        .submission-info small {
+            color: #718096;
+            display: block;
+            margin-bottom: 0.25rem;
+        }
+
+        .submission-actions {
+            display: flex;
+            gap: 0.5rem;
+            flex-wrap: wrap;
+        }
+
+        .action-buttons {
+            display: flex;
+            gap: 0.75rem;
+            flex-wrap: wrap;
+        }
+
+        .action-btn {
+            padding: 0.5rem 1rem;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.85rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.025em;
+            transition: all 0.2s ease;
+            display: flex;
+            align-items: center;
+            gap: 0.25rem;
+        }
+
+        .action-btn:hover {
+            transform: translateY(-1px);
+        }
+
+        .action-btn.generate {
+            background: linear-gradient(135deg, #48bb78, #38a169);
+            color: white;
+        }
+
+        .action-btn.download {
+            background: linear-gradient(135deg, #4299e1, #3182ce);
+            color: white;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 3rem;
+            color: #718096;
+            font-size: 1.1rem;
+        }
+
+        .loading-spinner {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 2px solid #e2e8f0;
+            border-radius: 50%;
+            border-top-color: #667eea;
+            animation: spin 1s ease-in-out infinite;
+            margin-right: 0.5rem;
+        }
+
+        @keyframes spin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+
+        /* Enhanced Responsive Design */
+        @media (max-width: 1200px) {
+            .container {
+                padding: 1.5rem;
+            }
+
+            .dashboard-grid {
+                grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+                gap: 1rem;
+            }
+
+            .dashboard-card h3 {
+                font-size: 2.5rem;
+            }
+        }
+
+        @media (max-width: 992px) {
+            .header-content {
+                padding: 0 1rem;
+            }
+
+            .header h1 {
+                font-size: 1.25rem;
+            }
+
+            .user-info {
+                flex-direction: column;
+                gap: 0.5rem;
+                align-items: flex-end;
+            }
+
+            .current-user {
+                font-size: 0.85rem;
+            }
+
+            .nav-tabs {
+                margin-bottom: 1.5rem;
+                padding: 0 1rem;
+            }
+
+            .nav-tab {
+                padding: 0.875rem 1.25rem;
+                font-size: 0.9rem;
+            }
+
+            .dashboard-grid {
+                grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+                gap: 1rem;
+            }
+
+            .dashboard-card {
+                padding: 1.75rem;
+            }
+
+            .dashboard-card h3 {
+                font-size: 2.25rem;
+            }
+
+            .section-header {
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 1rem;
+            }
+
+            .section-header h2 {
+                font-size: 1.5rem;
+            }
+
+            .table th,
+            .table td {
+                padding: 0.875rem 0.5rem;
+                font-size: 0.875rem;
+            }
+
+            .stat-card h4 {
+                font-size: 1.75rem;
+            }
+        }
+
+        @media (max-width: 768px) {
+            body {
+                font-size: 14px;
+            }
+
+            .header {
+                padding: 0.75rem 0;
+            }
+
+            .header-content {
+                padding: 0 0.75rem;
+            }
+
+            .header h1 {
+                font-size: 1.1rem;
+            }
+
+            .logout-btn {
+                padding: 0.375rem 0.875rem;
+                font-size: 0.8rem;
+            }
+
+            .container {
+                padding: 1rem;
+            }
+
+            .nav-tabs {
+                flex-direction: column;
+                gap: 0.5rem;
+                padding: 0;
+            }
+
+            .nav-tab {
+                padding: 1rem;
+                font-size: 0.95rem;
+                border-radius: 12px;
+                margin-bottom: 0.25rem;
+            }
+
+            .nav-tab.active {
+                box-shadow: 0 4px 12px rgba(102, 126, 234, 0.25);
+            }
+
+            .tab-content {
+                padding: 1.5rem;
+                margin-top: 0;
+            }
+
+            .dashboard-grid {
+                grid-template-columns: 1fr;
+                gap: 1rem;
+            }
+
+            .dashboard-card {
+                padding: 1.5rem;
+                margin-bottom: 0.5rem;
+            }
+
+            .dashboard-card h3 {
+                font-size: 2rem;
+                margin-bottom: 0.75rem;
+            }
+
+            .dashboard-card p {
+                font-size: 1rem;
+            }
+
+            .card-action {
+                font-size: 0.75rem;
+                margin-top: 0.75rem;
+            }
+
+            .section-header {
+                margin-bottom: 1.5rem;
+            }
+
+            .section-header h2 {
+                font-size: 1.25rem;
+            }
+
+            .action-buttons {
+                width: 100%;
+                justify-content: center;
+            }
+
+            .btn {
+                padding: 0.75rem 1.25rem;
+                font-size: 0.9rem;
+                min-width: 120px;
+            }
+
+            .table-container {
+                overflow-x: auto;
+                -webkit-overflow-scrolling: touch;
+            }
+
+            .table {
+                min-width: 600px;
+                font-size: 0.875rem;
+            }
+
+            .table th,
+            .table td {
+                padding: 0.75rem 0.5rem;
+                white-space: nowrap;
+            }
+
+            .stats-grid {
+                grid-template-columns: 1fr;
+                gap: 0.75rem;
+            }
+
+            .stat-card {
+                padding: 1rem;
+                text-align: left;
+            }
+
+            .stat-card h4 {
+                font-size: 1.5rem;
+                margin-bottom: 0.25rem;
+            }
+
+            .modal-content {
+                margin: 1rem;
+                padding: 1.5rem;
+                width: calc(100% - 2rem);
+                max-width: none;
+            }
+
+            .detail-modal-content {
+                margin: 0.5rem;
+                padding: 1.25rem;
+                height: 95vh;
+                max-height: none;
+            }
+
+            .detail-modal-header {
+                padding: 1rem 1.25rem;
+                margin-bottom: 1rem;
+            }
+
+            .detail-modal-header h3 {
+                font-size: 1.25rem;
+            }
+
+            .detail-modal-body {
+                padding: 1.25rem;
+            }
+
+            .detail-card {
+                padding: 1.5rem;
+            }
+
+            .detail-header {
+                margin-bottom: 1.5rem;
+                padding-bottom: 1rem;
+            }
+
+            .user-avatar,
+            .submission-avatar {
+                width: 60px;
+                height: 60px;
+                margin-right: 1rem;
+            }
+
+            .user-info h3,
+            .submission-info h3 {
+                font-size: 1.25rem;
+            }
+
+            .detail-grid {
+                grid-template-columns: 1fr;
+                gap: 1rem;
+            }
+
+            .detail-actions {
+                flex-direction: column;
+                gap: 0.75rem;
+            }
+
+            .detail-actions .btn {
+                width: 100%;
+                justify-content: center;
+            }
+
+            .login-container {
+                margin: 1rem auto;
+                padding: 2rem 1.5rem;
+                max-width: 95%;
+            }
+
+            .login-container h2 {
+                font-size: 1.5rem;
+                margin-bottom: 1.5rem;
+            }
+        }
+
+        @media (max-width: 576px) {
+            /* Enhanced User Detail Modal Responsiveness - NO HORIZONTAL SCROLL */
+            .detail-modal {
+                padding: 0;
+                overflow: hidden;
+            }
+
+            .detail-modal-content {
+                margin: 0;
+                padding: 0;
+                height: 100vh;
+                width: 100vw;
+                max-width: 100vw;
+                max-height: 100vh;
+                border-radius: 0;
+                display: flex;
+                flex-direction: column;
+                position: fixed;
+                top: 0;
+                left: 0;
+                right: 0;
+                bottom: 0;
+                box-sizing: border-box;
+                overflow: hidden;
+            }
+
+            .detail-modal-header {
+                padding: 1rem;
+                margin-bottom: 0;
+                border-bottom: 2px solid #e2e8f0;
+                background: linear-gradient(135deg, #f8fafc, #edf2f7);
+                flex-shrink: 0;
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+                width: 100%;
+                box-sizing: border-box;
+                min-height: 60px;
+            }
+
+            .detail-modal-header h3 {
+                font-size: 1.2rem;
+                font-weight: 700;
+                margin: 0;
+                flex: 1;
+                text-align: center;
+                padding: 0 40px; /* Space for close button */
+                word-break: break-word;
+                hyphens: auto;
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+            }
+
+            .detail-modal .modal-close {
+                position: absolute;
+                right: 1rem;
+                top: 50%;
+                transform: translateY(-50%);
+                width: 32px;
+                height: 32px;
+                border-radius: 50%;
+                background: rgba(0,0,0,0.1);
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                font-size: 18px;
+                border: none;
+                cursor: pointer;
+                flex-shrink: 0;
+                z-index: 10;
+            }
+
+            .detail-modal-body {
+                flex: 1;
+                padding: 1rem;
+                overflow-y: auto;
+                overflow-x: hidden;
+                -webkit-overflow-scrolling: touch;
+                background: white;
+                width: 100%;
+                box-sizing: border-box;
+            }
+
+            .detail-card {
+                padding: 1.5rem;
+                margin: 0;
+                border-radius: 12px;
+                background: white;
+                box-shadow: none;
+                border: none;
+                width: 100%;
+                box-sizing: border-box;
+                max-width: 100%;
+                overflow: hidden;
+            }
+
+            .detail-header {
+                flex-direction: column;
+                text-align: center;
+                margin-bottom: 2rem;
+                padding-bottom: 1.5rem;
+                border-bottom: 1px solid #e2e8f0;
+                width: 100%;
+                box-sizing: border-box;
+            }
+
+            .user-avatar,
+            .submission-avatar {
+                width: 80px;
+                height: 80px;
+                margin: 0 auto 1rem auto;
+                border-radius: 50%;
+                flex-shrink: 0;
+                display: block;
+            }
+
+            .user-info,
+            .submission-info {
+                text-align: center;
+                width: 100%;
+                box-sizing: border-box;
+                padding: 0 0.5rem;
+            }
+
+            .user-info h3,
+            .submission-info h3 {
+                font-size: 1.5rem;
+                margin-bottom: 0.5rem;
+                word-break: break-word;
+                hyphens: auto;
+                line-height: 1.2;
+                overflow-wrap: break-word;
+                max-width: 100%;
+            }
+
+            .user-info p,
+            .submission-info p {
+                font-size: 1rem;
+                margin-bottom: 0.5rem;
+                color: #666;
+                word-break: break-word;
+                overflow-wrap: break-word;
+                max-width: 100%;
+            }
+
+            .detail-grid {
+                display: block;
+                margin-bottom: 2rem;
+                width: 100%;
+                box-sizing: border-box;
+            }
+
+            .detail-grid > .detail-item {
+                width: 100%;
+                margin-bottom: 1rem;
+                padding: 1.25rem;
+                background: #f8fafc;
+                border-radius: 8px;
+                border: 1px solid #e2e8f0;
+                box-sizing: border-box;
+                word-wrap: break-word;
+                overflow-wrap: break-word;
+                max-width: 100%;
+            }
+
+            .detail-item label {
+                font-size: 0.9rem;
+                font-weight: 600;
+                color: #4a5568;
+                margin-bottom: 0.5rem;
+                display: block;
+                text-transform: uppercase;
+                letter-spacing: 0.5px;
+                width: 100%;
+                box-sizing: border-box;
+            }
+
+            .detail-item span {
+                font-size: 1rem;
+                color: #2d3748;
+                word-break: break-all;
+                overflow-wrap: break-word;
+                line-height: 1.4;
+                display: block;
+                width: 100%;
+                box-sizing: border-box;
+                max-width: 100%;
+            }
+
+            .detail-actions {
+                margin-top: 2rem;
+                padding-top: 1.5rem;
+                border-top: 1px solid #e2e8f0;
+                width: 100%;
+                box-sizing: border-box;
+            }
+
+            .detail-actions .btn {
+                width: 100%;
+                padding: 1rem;
+                font-size: 1rem;
+                font-weight: 600;
+                min-height: 50px;
+                margin-bottom: 0.75rem;
+                border-radius: 8px;
+                display: block;
+                box-sizing: border-box;
+                word-wrap: break-word;
+                overflow-wrap: break-word;
+            }
+
+            .detail-actions .btn:last-child {
+                margin-bottom: 0;
+            }
+
+            /* Prevent any element from causing horizontal scroll */
+            .detail-modal *,
+            .detail-modal-content *,
+            .detail-card *,
+            .detail-header *,
+            .detail-grid *,
+            .detail-item *,
+            .detail-actions * {
+                max-width: 100%;
+                box-sizing: border-box;
+                word-wrap: break-word;
+                overflow-wrap: break-word;
+            }
+        }
+
+        @media (max-width: 480px) {
+            /* Ultra mobile fixes */
+            .detail-modal-content {
+                height: 100vh;
+                width: 100vw;
+            }
+
+            .detail-modal-header {
+                padding: 0.875rem 1rem;
+            }
+
+            .detail-modal-header h3 {
+                font-size: 1.1rem;
+            }
+
+            .detail-modal-body {
+                padding: 0.875rem;
+            }
+
+            .detail-card {
+                padding: 1.25rem;
+            }
+
+            .user-avatar,
+            .submission-avatar {
+                width: 70px;
+                height: 70px;
+                margin-bottom: 0.875rem;
+            }
+
+            .user-info h3,
+            .submission-info h3 {
+                font-size: 1.3rem;
+            }
+
+            .user-info p,
+            .submission-info p {
+                font-size: 0.9rem;
+            }
+
+            .detail-item {
+                padding: 1rem;
+            }
+
+            .detail-item label {
+                font-size: 0.85rem;
+                margin-bottom: 0.375rem;
+            }
+
+            .detail-item span {
+                font-size: 0.9rem;
+            }
+
+            .detail-actions .btn {
+                padding: 0.875rem;
+                font-size: 0.95rem;
+                min-height: 48px;
+            }
+        }
+
+        @media (max-width: 360px) {
+            /* Extra small devices */
+            .detail-modal-header h3 {
+                font-size: 1rem;
+            }
+
+            .detail-modal-body {
+                padding: 0.75rem;
+            }
+
+            .detail-card {
+                padding: 1rem;
+            }
+
+            .user-avatar,
+            .submission-avatar {
+                width: 60px;
+                height: 60px;
+            }
+
+            .user-info h3,
+            .submission-info h3 {
+                font-size: 1.2rem;
+            }
+
+            .detail-item {
+                padding: 0.875rem;
+            }
+
+            .detail-actions .btn {
+                padding: 0.75rem;
+                font-size: 0.9rem;
+                min-height: 44px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <!-- Login Container -->
+    <div id="login-container" class="login-container">
+        <h2>Admin Login</h2>
+        <div id="login-alert" class="alert" style="display: none;"></div>
+        <div class="form-group">
+            <label for="email">Email</label>
+            <input type="email" id="email" placeholder="admin@qubafoundation.com" value="admin@qubafoundation.com">
+        </div>
+        <div class="form-group">
+            <label for="password">Password</label>
+            <input type="password" id="password" placeholder="admin123456" value="admin123456">
+        </div>
+        <button class="btn btn-primary" onclick="login()">Login</button>
+    </div>
+
+    <!-- Main Admin Interface -->
+    <div id="admin-container" style="display: none;">
+        <div class="header">
+            <div class="header-content">
+                <h1>Quba Foundation Admin Panel</h1>
+                <div class="user-info">
+                    <span id="current-user">Loading...</span>
+                    <button class="logout-btn" onclick="logout()">Logout</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="container">
+            <!-- Navigation Tabs -->
+            <div class="nav-tabs">
+                <button class="nav-tab active" onclick="showTab('dashboard')">Dashboard</button>
+                <button class="nav-tab" onclick="showTab('users')">User Management</button>
+                <button class="nav-tab" onclick="showTab('pdfs')">PDF Management</button>
+            </div>
+
+            <!-- Tab Content -->
+            <div id="tab-content" class="tab-content">
+                <!-- Dashboard Tab -->
+                <div id="dashboard-tab" class="tab-pane">
+                    <div class="dashboard-grid">
+                        <div class="dashboard-card clickable" onclick="showUsersDetail()">
+                            <h3 id="total-users">0</h3>
+                            <p>Total Users</p>
+                            <div class="card-action">� View Details</div>
+                        </div>
+                        <div class="dashboard-card clickable" onclick="showActiveUsersDetail()">
+                            <h3 id="active-users">0</h3>
+                            <p>Active Users</p>
+                            <div class="card-action">✅ View Details</div>
+                        </div>
+                        <div class="dashboard-card clickable" onclick="showSubmissionsDetail()">
+                            <h3 id="total-submissions">0</h3>
+                            <p>PDF Submissions</p>
+                            <div class="card-action">📄 View Details</div>
+                        </div>
+                        <div class="dashboard-card clickable" onclick="showGeneratedPDFsDetail()">
+                            <h3 id="generated-pdfs">0</h3>
+                            <p>Generated PDFs</p>
+                            <div class="card-action">� View Details</div>
+                        </div>
+                    </div>
+                    <div class="section-header">
+                        <h2>Recent Activity</h2>
+                        <div class="action-buttons">
+                            <button class="btn btn-info" onclick="exportUsersData()">
+                                📊 Export Users Data
+                            </button>
+                            <button class="btn btn-success" onclick="exportSubmissionsData()">
+                                📄 Export Submissions Data
+                            </button>
+                        </div>
+                    </div>
+                    <div id="recent-activity" class="loading">Loading recent activity...</div>
+                </div>
+
+                <!-- User Management Tab -->
+                <div id="users-tab" class="tab-pane" style="display: none;">
+                    <div class="section-header">
+                        <h2>User Management</h2>
+                        <button class="btn btn-primary" onclick="openUserModal()">Add New User</button>
+                    </div>
+                    <div id="users-loading" class="loading">Loading users...</div>
+                    <table id="users-table" class="table" style="display: none;">
+                        <thead>
+                            <tr>
+                                <th>Name</th>
+                                <th>Email</th>
+                                <th>Role</th>
+                                <th>Status</th>
+                                <th>Created</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="users-tbody">
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- PDF Management Tab -->
+                <div id="pdfs-tab" class="tab-pane" style="display: none;">
+                    <div class="section-header">
+                        <h2>PDF Submissions</h2>
+                    </div>
+                    <div id="pdfs-loading" class="loading">Loading submissions...</div>
+                    <div id="submissions-list">
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- User Modal -->
+    <div id="user-modal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 id="user-modal-title">Add New User</h3>
+                <button class="modal-close" onclick="closeUserModal()">&times;</button>
+            </div>
+            <div id="user-modal-alert" class="alert" style="display: none;"></div>
+            <form id="user-form">
+                <div class="form-group">
+                    <label for="user-display-name">Display Name</label>
+                    <input type="text" id="user-display-name" required>
+                </div>
+                <div class="form-group">
+                    <label for="user-email">Email</label>
+                    <input type="email" id="user-email" required>
+                </div>
+                <div class="form-group">
+                    <label for="user-password">Password</label>
+                    <input type="password" id="user-password" required>
+                </div>
+                <div class="form-group">
+                    <label for="user-role">Role</label>
+                    <select id="user-role" required>
+                        <option value="user">User</option>
+                        <option value="admin">Admin</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="user-status">Status</label>
+                    <select id="user-status" required>
+                        <option value="true">Active</option>
+                        <option value="false">Inactive</option>
+                    </select>
+                </div>
+            </form>
+            <div class="form-actions">
+                <button class="btn btn-secondary" onclick="closeUserModal()">Cancel</button>
+                <button class="btn btn-primary" onclick="saveUser()">Save User</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentUser = null;
+        let currentTab = 'dashboard';
+        let editingUserId = null;
+
+        // Initialize app
+        window.firebaseApp.onAuthStateChanged((user) => {
+            if (user) {
+                currentUser = user;
+                document.getElementById('login-container').style.display = 'none';
+                document.getElementById('admin-container').style.display = 'block';
+                document.getElementById('current-user').textContent = user.email;
+                loadDashboard();
+                loadUsers();
+                loadSubmissions();
+            } else {
+                currentUser = null;
+                document.getElementById('login-container').style.display = 'block';
+                document.getElementById('admin-container').style.display = 'none';
+            }
+        });
+
+        // Authentication functions
+        async function login() {
+            const email = document.getElementById('email').value;
+            const password = document.getElementById('password').value;
+            const alertDiv = document.getElementById('login-alert');
+
+            try {
+                alertDiv.style.display = 'none';
+                await window.firebaseApp.signInWithEmailAndPassword(email, password);
+            } catch (error) {
+                alertDiv.className = 'alert alert-error';
+                alertDiv.textContent = error.message;
+                alertDiv.style.display = 'block';
+            }
+        }
+
+        async function logout() {
+            await window.firebaseApp.signOut();
+        }
+
+        // Tab navigation
+        function showTab(tabName) {
+            // Update tab buttons
+            document.querySelectorAll('.nav-tab').forEach(tab => {
+                tab.classList.remove('active');
+            });
+            event.target.classList.add('active');
+
+            // Update tab content
+            document.querySelectorAll('.tab-pane').forEach(pane => {
+                pane.style.display = 'none';
+            });
+            document.getElementById(tabName + '-tab').style.display = 'block';
+
+            currentTab = tabName;
+
+            // Load data for the tab
+            if (tabName === 'dashboard') loadDashboard();
+            else if (tabName === 'users') loadUsers();
+            else if (tabName === 'pdfs') loadSubmissions();
+        }
+
+        // Dashboard functions
+        async function loadDashboard() {
+            try {
+                // Load users count
+                const usersSnapshot = await window.firebaseApp.collection('users').get();
+                const totalUsers = usersSnapshot.size;
+                document.getElementById('total-users').textContent = totalUsers;
+
+                // Load active users
+                let activeUsers = 0;
+                usersSnapshot.forEach(doc => {
+                    if (doc.data().isActive !== false) activeUsers++;
+                });
+                document.getElementById('active-users').textContent = activeUsers;
+
+                // Load submissions count
+                const submissionsSnapshot = await window.firebaseApp.collection('pdf_submissions').get();
+                const totalSubmissions = submissionsSnapshot.size;
+                document.getElementById('total-submissions').textContent = totalSubmissions;
+
+                // Load generated PDFs
+                let generatedPDFs = 0;
+                submissionsSnapshot.forEach(doc => {
+                    if (doc.data().status === 'generated') generatedPDFs++;
+                });
+                document.getElementById('generated-pdfs').textContent = generatedPDFs;
+
+                // Load recent activity
+                const recentActivity = document.getElementById('recent-activity');
+                recentActivity.innerHTML = '<h3>Recent Activity</h3><p>Dashboard loaded successfully with real-time data from Firebase.</p>';
+
+            } catch (error) {
+                console.error('Error loading dashboard:', error);
+                document.getElementById('recent-activity').innerHTML = '<p>Error loading dashboard data.</p>';
+            }
+        }
+
+        // User management functions
+        async function loadUsers() {
+            const loading = document.getElementById('users-loading');
+            const table = document.getElementById('users-table');
+            const tbody = document.getElementById('users-tbody');
+
+            try {
+                loading.style.display = 'block';
+                table.style.display = 'none';
+
+                const usersQuery = window.firebaseApp.collection('users').orderBy('createdAt', 'desc');
+                const snapshot = await usersQuery.get();
+
+                tbody.innerHTML = '';
+
+                snapshot.forEach(doc => {
+                    const user = { id: doc.id, ...doc.data() };
+                    const row = document.createElement('tr');
+
+                    row.innerHTML = `
+                        <td>${user.displayName || 'N/A'}</td>
+                        <td>${user.email || 'N/A'}</td>
+                        <td>${user.role || 'user'}</td>
+                        <td>
+                            <span class="status-badge ${user.isActive !== false ? 'status-active' : 'status-inactive'}">
+                                ${user.isActive !== false ? 'Active' : 'Inactive'}
+                            </span>
+                        </td>
+                        <td>${user.createdAt ? new Date(user.createdAt.seconds * 1000).toLocaleDateString() : 'N/A'}</td>
+                        <td>
+                            <button class="btn btn-secondary" onclick="editUser('${user.id}')">Edit</button>
+                            <button class="btn btn-danger" onclick="deleteUser('${user.id}', '${user.displayName || user.email}')">Delete</button>
+                        </td>
+                    `;
+
+                    tbody.appendChild(row);
+                });
+
+                loading.style.display = 'none';
+                table.style.display = 'table';
+
+            } catch (error) {
+                console.error('Error loading users:', error);
+                loading.innerHTML = 'Error loading users.';
+            }
+        }
+
+        function openUserModal(userId = null) {
+            const modal = document.getElementById('user-modal');
+            const title = document.getElementById('user-modal-title');
+            const form = document.getElementById('user-form');
+
+            if (userId) {
+                title.textContent = 'Edit User';
+                editingUserId = userId;
+                // Load user data (would need to be implemented)
+            } else {
+                title.textContent = 'Add New User';
+                editingUserId = null;
+                form.reset();
+            }
+
+            modal.classList.add('show');
+        }
+
+        function closeUserModal() {
+            const modal = document.getElementById('user-modal');
+            modal.classList.remove('show');
+            editingUserId = null;
+        }
+
+        async function saveUser() {
+            const displayName = document.getElementById('user-display-name').value;
+            const email = document.getElementById('user-email').value;
+            const password = document.getElementById('user-password').value;
+            const role = document.getElementById('user-role').value;
+            const isActive = document.getElementById('user-status').value === 'true';
+            const alertDiv = document.getElementById('user-modal-alert');
+
+            try {
+                alertDiv.style.display = 'none';
+
+                if (editingUserId) {
+                    // Update existing user
+                    await window.firebaseApp.doc(`users/${editingUserId}`).update({
+                        displayName,
+                        email,
+                        role,
+                        isActive,
+                        updatedAt: new Date()
+                    });
+                } else {
+                    // Create new user
+                    await window.firebaseApp.collection('users').add({
+                        displayName,
+                        email,
+                        password, // In production, hash this
+                        role,
+                        isActive,
+                        createdAt: new Date()
+                    });
+                }
+
+                closeUserModal();
+                loadUsers();
+                loadDashboard();
+
+            } catch (error) {
+                console.error('Error saving user:', error);
+                alertDiv.className = 'alert alert-error';
+                alertDiv.textContent = error.message;
+                alertDiv.style.display = 'block';
+            }
+        }
+
+        async function editUser(userId) {
+            // Load user data and open modal
+            try {
+                const docSnap = await window.firebaseApp.doc(`users/${userId}`).get();
+                const user = docSnap.data();
+
+                document.getElementById('user-display-name').value = user.displayName || '';
+                document.getElementById('user-email').value = user.email || '';
+                document.getElementById('user-password').value = '••••••••'; // Mask password
+                document.getElementById('user-role').value = user.role || 'user';
+                document.getElementById('user-status').value = user.isActive !== false ? 'true' : 'false';
+
+                openUserModal(userId);
+
+            } catch (error) {
+                console.error('Error loading user for edit:', error);
+                alert('Error loading user data.');
+            }
+        }
+
+        async function deleteUser(userId, userName) {
+            if (!confirm(`Are you sure you want to delete ${userName}?`)) return;
+
+            try {
+                await window.firebaseApp.doc(`users/${userId}`).delete();
+                loadUsers();
+                loadDashboard();
+            } catch (error) {
+                console.error('Error deleting user:', error);
+                alert('Error deleting user.');
+            }
+        }
+
+        // PDF management functions
+        async function loadSubmissions() {
+            const loading = document.getElementById('pdfs-loading');
+            const list = document.getElementById('submissions-list');
+
+            try {
+                loading.style.display = 'block';
+                list.innerHTML = '';
+
+                const submissionsQuery = window.firebaseApp.collection('pdf_submissions').orderBy('submittedAt', 'desc');
+                const snapshot = await submissionsQuery.get();
+
+                if (snapshot.empty) {
+                    list.innerHTML = '<p>No submissions found.</p>';
+                    loading.style.display = 'none';
+                    return;
+                }
+
+                snapshot.forEach(doc => {
+                    const data = doc.data();
+                    const item = document.createElement('div');
+                    item.className = 'submission-item';
+
+                    item.innerHTML = `
+                        <div class="submission-header">
+                            <div class="submission-info">
+                                <strong>${data.projectCode}</strong> - ${data.projectType}<br>
+                                <small>Location: ${data.location}</small><br>
+                                <small>Submitted: ${data.submittedAt ? new Date(data.submittedAt.seconds * 1000).toLocaleDateString() : 'N/A'}</small>
+                            </div>
+                            <div class="submission-actions">
+                                <span class="status-badge ${data.status === 'generated' ? 'status-generated' : 'status-pending'}">
+                                    ${data.status || 'pending'}
+                                </span>
+                                ${data.status !== 'generated' ?
+                            `<button class="action-btn generate" onclick="generatePDF('${doc.id}', '${data.projectCode}', '${data.projectType}', '${data.location}', ${data.latitude}, ${data.longitude}, '${data.deceasedName}')">Generate PDF</button>` :
+                            `<button class="action-btn download" onclick="downloadPDF('${doc.id}', '${data.projectCode}')">Download PDF</button>`
+                        }
+                            </div>
+                        </div>
+                    `;
+
+                    list.appendChild(item);
+                });
+
+                loading.style.display = 'none';
+
+            } catch (error) {
+                console.error('Error loading submissions:', error);
+                loading.innerHTML = 'Error loading submissions.';
+            }
+        }
+
+        async function generatePDF(submissionId, projectCode, projectType, location, latitude, longitude, deceasedName) {
+            const button = event.target;
+            const originalText = button.innerHTML;
+
+            // Show loading state
+            button.innerHTML = '<span class="loading-spinner"></span> Generating...';
+            button.disabled = true;
+
+            const payload = {
+                projectType,
+                projectCode,
+                location,
+                latitude,
+                longitude,
+                deceasedName,
+            };
+
+            try {
+                const response = await fetch('http://localhost:3000/generate-certificate', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/pdf'
+                    },
+                    body: JSON.stringify(payload)
+                });
+
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+
+                const blob = await response.blob();
+                const url = window.URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `certificate_${projectCode}.pdf`;
+                document.body.appendChild(a);
+                a.click();
+                window.URL.revokeObjectURL(url);
+                document.body.removeChild(a);
+
+                // Update Firestore status
+                await window.firebaseApp.doc(`pdf_submissions/${submissionId}`).update({
+                    status: 'generated',
+                    generatedAt: new Date()
+                });
+
+                loadSubmissions();
+                loadDashboard();
+
+                // Show success message
+                showAlert('PDF generated and downloaded successfully!', 'success');
+
+            } catch (error) {
+                console.error('Error generating PDF:', error);
+                showAlert(`Error generating PDF: ${error.message}`, 'error');
+            } finally {
+                // Reset button
+                button.innerHTML = originalText;
+                button.disabled = false;
+            }
+        }
+
+        async function downloadPDF(submissionId, projectCode) {
+            const button = event.target;
+            const originalText = button.innerHTML;
+
+            button.innerHTML = '<span class="loading-spinner"></span> Downloading...';
+            button.disabled = true;
+
+            try {
+                // First, get the submission data to generate the PDF
+                const docSnap = await window.firebaseApp.doc(`pdf_submissions/${submissionId}`).get();
+                const submission = docSnap.data();
+
+                if (!submission) {
+                    throw new Error('Submission not found');
+                }
+
+                const payload = {
+                    projectType: submission.projectType,
+                    projectCode: submission.projectCode,
+                    location: submission.location,
+                    latitude: submission.latitude,
+                    longitude: submission.longitude,
+                    deceasedName: submission.deceasedName,
+                };
+
+                const response = await fetch('http://localhost:3000/generate-certificate', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/pdf'
+                    },
+                    body: JSON.stringify(payload)
+                });
+
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+
+                const blob = await response.blob();
+                const url = window.URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `certificate_${projectCode}.pdf`;
+                document.body.appendChild(a);
+                a.click();
+                window.URL.revokeObjectURL(url);
+                document.body.removeChild(a);
+
+                showAlert('PDF downloaded successfully!', 'success');
+
+            } catch (error) {
+                console.error('Error downloading PDF:', error);
+                showAlert(`Error downloading PDF: ${error.message}`, 'error');
+            } finally {
+                button.innerHTML = originalText;
+                button.disabled = false;
+            }
+        }
+
+        // Enhanced export functions
+        async function exportUsersData() {
+            const button = event.target;
+            const originalText = button.innerHTML;
+
+            button.innerHTML = '<span class="loading-spinner"></span> Exporting...';
+            button.disabled = true;
+
+            try {
+                const usersQuery = window.firebaseApp.collection('users').orderBy('createdAt', 'desc');
+                const snapshot = await usersQuery.get();
+
+                const usersData = [];
+                snapshot.forEach(doc => {
+                    const user = { id: doc.id, ...doc.data() };
+                    usersData.push({
+                        'Display Name': user.displayName || 'N/A',
+                        'Email': user.email || 'N/A',
+                        'Role': user.role || 'user',
+                        'Status': user.isActive !== false ? 'Active' : 'Inactive',
+                        'Created Date': user.createdAt ? new Date(user.createdAt.seconds * 1000).toLocaleDateString() : 'N/A',
+                        'Updated Date': user.updatedAt ? new Date(user.updatedAt.seconds * 1000).toLocaleDateString() : 'N/A'
+                    });
+                });
+
+                const csvContent = convertToCSV(usersData);
+                downloadCSV(csvContent, 'users_data.csv');
+
+                showAlert('Users data exported successfully!', 'success');
+
+            } catch (error) {
+                console.error('Error exporting users data:', error);
+                showAlert('Error exporting users data.', 'error');
+            } finally {
+                button.innerHTML = originalText;
+                button.disabled = false;
+            }
+        }
+
+        async function exportSubmissionsData() {
+            const button = event.target;
+            const originalText = button.innerHTML;
+
+            button.innerHTML = '<span class="loading-spinner"></span> Exporting...';
+            button.disabled = true;
+
+            try {
+                const submissionsQuery = window.firebaseApp.collection('pdf_submissions').orderBy('submittedAt', 'desc');
+                const snapshot = await submissionsQuery.get();
+
+                const submissionsData = [];
+                snapshot.forEach(doc => {
+                    const data = doc.data();
+                    submissionsData.push({
+                        'Project Code': data.projectCode || 'N/A',
+                        'Project Type': data.projectType || 'N/A',
+                        'Location': data.location || 'N/A',
+                        'Latitude': data.latitude || 'N/A',
+                        'Longitude': data.longitude || 'N/A',
+                        'Deceased Name': data.deceasedName || 'N/A',
+                        'Status': data.status || 'pending',
+                        'Submitted Date': data.submittedAt ? new Date(data.submittedAt.seconds * 1000).toLocaleDateString() : 'N/A',
+                        'Generated Date': data.generatedAt ? new Date(data.generatedAt.seconds * 1000).toLocaleDateString() : 'N/A'
+                    });
+                });
+
+                const csvContent = convertToCSV(submissionsData);
+                downloadCSV(csvContent, 'submissions_data.csv');
+
+                showAlert('Submissions data exported successfully!', 'success');
+
+            } catch (error) {
+                console.error('Error exporting submissions data:', error);
+                showAlert('Error exporting submissions data.', 'error');
+            } finally {
+                button.innerHTML = originalText;
+                button.disabled = false;
+            }
+        }
+
+        // Helper functions
+        function convertToCSV(data) {
+            if (data.length === 0) return '';
+
+            const headers = Object.keys(data[0]);
+            const csvRows = [];
+
+            // Add headers
+            csvRows.push(headers.join(','));
+
+            // Add data rows
+            data.forEach(row => {
+                const values = headers.map(header => {
+                    const value = row[header] || '';
+                    // Escape commas and quotes in CSV
+                    if (typeof value === 'string' && (value.includes(',') || value.includes('"'))) {
+                        return `"${value.replace(/"/g, '""')}"`;
+                    }
+                    return value;
+                });
+                csvRows.push(values.join(','));
+            });
+
+            return csvRows.join('\n');
+        }
+
+        function downloadCSV(csvContent, filename) {
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            window.URL.revokeObjectURL(url);
+            document.body.removeChild(a);
+        }
+
+        function showAlert(message, type = 'info') {
+            const alertDiv = document.createElement('div');
+            alertDiv.className = `alert alert-${type}`;
+            alertDiv.innerHTML = `<span>${message}</span>`;
+
+            // Add close button
+            const closeBtn = document.createElement('button');
+            closeBtn.innerHTML = '×';
+            closeBtn.style.float = 'right';
+            closeBtn.style.border = 'none';
+            closeBtn.style.background = 'transparent';
+            closeBtn.style.fontSize = '20px';
+            closeBtn.style.cursor = 'pointer';
+            closeBtn.onclick = () => alertDiv.remove();
+
+            alertDiv.appendChild(closeBtn);
+
+            // Add to page
+            document.body.appendChild(alertDiv);
+
+            // Auto remove after 5 seconds
+            setTimeout(() => {
+                if (alertDiv.parentNode) {
+                    alertDiv.remove();
+                }
+            }, 5000);
+        }
+
+        // Detail modal functions
+        async function showUsersDetail() {
+            const modal = document.getElementById('detail-modal');
+            const title = document.getElementById('detail-modal-title');
+            const content = document.getElementById('detail-modal-content');
+            const loading = document.getElementById('detail-modal-loading');
+
+            title.textContent = 'All Users Details';
+            modal.classList.add('show');
+            loading.style.display = 'block';
+            content.innerHTML = '';
+
+            try {
+                const usersSnapshot = await window.firebaseApp.collection('users').orderBy('createdAt', 'desc').get();
+                const users = [];
+
+                usersSnapshot.forEach(doc => {
+                    const user = { id: doc.id, ...doc.data() };
+                    users.push(user);
+                });
+
+                loading.style.display = 'none';
+
+                // Create stats
+                const activeUsers = users.filter(u => u.isActive !== false);
+                const adminUsers = users.filter(u => u.role === 'admin');
+                const regularUsers = users.filter(u => u.role === 'user');
+
+                content.innerHTML = `
+                    <div class="detail-stats">
+                        <div class="detail-stat-card">
+                            <h4>${users.length}</h4>
+                            <p>Total Users</p>
+                        </div>
+                        <div class="detail-stat-card">
+                            <h4>${activeUsers.length}</h4>
+                            <p>Active Users</p>
+                        </div>
+                        <div class="detail-stat-card">
+                            <h4>${adminUsers.length}</h4>
+                            <p>Administrators</p>
+                        </div>
+                        <div class="detail-stat-card">
+                            <h4>${regularUsers.length}</h4>
+                            <p>Regular Users</p>
+                        </div>
+                    </div>
+                    <div class="detail-table-container">
+                        <table class="detail-table">
+                            <thead>
+                                <tr>
+                                    <th>Name</th>
+                                    <th>Email</th>
+                                    <th>Role</th>
+                                    <th>Status</th>
+                                    <th>Created</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                ${users.map(user => `
+                                    <tr>
+                                        <td>${user.displayName || 'N/A'}</td>
+                                        <td>${user.email || 'N/A'}</td>
+                                        <td>${user.role || 'user'}</td>
+                                        <td>
+                                            <span class="status-badge ${user.isActive !== false ? 'status-active' : 'status-inactive'}">
+                                                ${user.isActive !== false ? 'Active' : 'Inactive'}
+                                            </span>
+                                        </td>
+                                        <td>${user.createdAt ? new Date(user.createdAt.seconds * 1000).toLocaleDateString() : 'N/A'}</td>
+                                        <td>
+                                            <button class="btn btn-secondary" onclick="event.stopPropagation(); editUser('${user.id}')">Edit</button>
+                                            <button class="btn btn-danger" onclick="event.stopPropagation(); deleteUser('${user.id}', '${(user.displayName || user.email).replace(/'/g, "\\'")}')">Delete</button>
+                                        </td>
+                                    </tr>
+                                `).join('')}
+                            </tbody>
+                        </table>
+                    </div>
+                `;
+
+            } catch (error) {
+                console.error('Error loading users detail:', error);
+                loading.innerHTML = 'Error loading users detail.';
+            }
+        }
+
+        async function showActiveUsersDetail() {
+            const modal = document.getElementById('detail-modal');
+            const title = document.getElementById('detail-modal-title');
+            const content = document.getElementById('detail-modal-content');
+            const loading = document.getElementById('detail-modal-loading');
+
+            title.textContent = 'Active Users Details';
+            modal.classList.add('show');
+            loading.style.display = 'block';
+            content.innerHTML = '';
+
+            try {
+                const usersSnapshot = await window.firebaseApp.collection('users').get();
+                const activeUsers = [];
+
+                usersSnapshot.forEach(doc => {
+                    const user = { id: doc.id, ...doc.data() };
+                    if (user.isActive !== false) {
+                        activeUsers.push(user);
+                    }
+                });
+
+                loading.style.display = 'none';
+
+                const adminCount = activeUsers.filter(u => u.role === 'admin').length;
+                const loggedInCount = activeUsers.filter(u => u.lastLogin).length;
+
+                content.innerHTML = `
+                    <div class="detail-stats">
+                        <div class="detail-stat-card">
+                            <h4>${activeUsers.length}</h4>
+                            <p>Active Users</p>
+                        </div>
+                        <div class="detail-stat-card">
+                            <h4>${adminCount}</h4>
+                            <p>Active Admins</p>
+                        </div>
+                        <div class="detail-stat-card">
+                            <h4>${loggedInCount}</h4>
+                            <p>Have Logged In</p>
+                        </div>
+                    </div>
+                    <div class="detail-table-container">
+                        <table class="detail-table">
+                            <thead>
+                                <tr>
+                                    <th>Name</th>
+                                    <th>Email</th>
+                                    <th>Role</th>
+                                    <th>Last Login</th>
+                                    <th>Created</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                ${activeUsers.map(user => `
+                                    <tr>
+                                        <td>${user.displayName || 'N/A'}</td>
+                                        <td>${user.email || 'N/A'}</td>
+                                        <td>${user.role || 'user'}</td>
+                                        <td>${user.lastLogin ? new Date(user.lastLogin.seconds * 1000).toLocaleDateString() : 'Never'}</td>
+                                        <td>${user.createdAt ? new Date(user.createdAt.seconds * 1000).toLocaleDateString() : 'N/A'}</td>
+                                        <td>
+                                            <button class="btn btn-secondary" onclick="event.stopPropagation(); editUser('${user.id}')">Edit</button>
+                                            <button class="btn btn-danger" onclick="event.stopPropagation(); deleteUser('${user.id}', '${(user.displayName || user.email).replace(/'/g, "\\'")}')">Deactivate</button>
+                                        </td>
+                                    </tr>
+                                `).join('')}
+                            </tbody>
+                        </table>
+                    </div>
+                `;
+
+            } catch (error) {
+                console.error('Error loading active users detail:', error);
+                loading.innerHTML = 'Error loading active users detail.';
+            }
+        }
+
+        async function showSubmissionsDetail() {
+            const modal = document.getElementById('detail-modal');
+            const title = document.getElementById('detail-modal-title');
+            const content = document.getElementById('detail-modal-content');
+            const loading = document.getElementById('detail-modal-loading');
+
+            title.textContent = 'PDF Submissions Details';
+            modal.classList.add('show');
+            loading.style.display = 'block';
+            content.innerHTML = '';
+
+            try {
+                const submissionsSnapshot = await window.firebaseApp.collection('pdf_submissions').orderBy('submittedAt', 'desc').get();
+                const submissions = [];
+
+                submissionsSnapshot.forEach(doc => {
+                    const data = doc.data();
+                    submissions.push({ id: doc.id, ...data });
+                });
+
+                loading.style.display = 'none';
+
+                const pendingCount = submissions.filter(s => s.status !== 'generated').length;
+                const generatedCount = submissions.filter(s => s.status === 'generated').length;
+                const completionRate = submissions.length > 0 ? Math.round((generatedCount / submissions.length) * 100) : 0;
+
+                content.innerHTML = `
+                    <div class="detail-stats">
+                        <div class="detail-stat-card">
+                            <h4>${submissions.length}</h4>
+                            <p>Total Submissions</p>
+                        </div>
+                        <div class="detail-stat-card">
+                            <h4>${pendingCount}</h4>
+                            <p>Pending</p>
+                        </div>
+                        <div class="detail-stat-card">
+                            <h4>${generatedCount}</h4>
+                            <p>Generated</p>
+                        </div>
+                        <div class="detail-stat-card">
+                            <h4>${completionRate}%</h4>
+                            <p>Completion Rate</p>
+                        </div>
+                    </div>
+                    <div class="detail-table-container">
+                        <table class="detail-table">
+                            <thead>
+                                <tr>
+                                    <th>Project Code</th>
+                                    <th>Type</th>
+                                    <th>Location</th>
+                                    <th>Status</th>
+                                    <th>Submitted</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                ${submissions.map(submission => `
+                                    <tr>
+                                        <td>${submission.projectCode || 'N/A'}</td>
+                                        <td>${submission.projectType || 'N/A'}</td>
+                                        <td>${(submission.location || '').substring(0, 25)}...</td>
+                                        <td>
+                                            <span class="status-badge ${submission.status === 'generated' ? 'status-generated' : 'status-pending'}">
+                                                ${submission.status || 'pending'}
+                                            </span>
+                                        </td>
+                                        <td>${submission.submittedAt ? new Date(submission.submittedAt.seconds * 1000).toLocaleDateString() : 'N/A'}</td>
+                                        <td>
+                                            ${submission.status !== 'generated' ?
+                                                `<button class="btn btn-success" onclick="event.stopPropagation(); generatePDF('${submission.id}', '${(submission.projectCode || '').replace(/'/g, "\\'")}', '${(submission.projectType || '').replace(/'/g, "\\'")}', '${(submission.location || '').replace(/'/g, "\\'")}', ${submission.latitude}, ${submission.longitude}, '${(submission.deceasedName || '').replace(/'/g, "\\'")}')">Generate</button>` :
+                                                `<button class="btn btn-info" onclick="event.stopPropagation(); downloadPDF('${submission.id}', '${(submission.projectCode || '').replace(/'/g, "\\'")}')">Download</button>`
+                                            }
+                                        </td>
+                                    </tr>
+                                `).join('')}
+                            </tbody>
+                        </table>
+                    </div>
+                `;
+
+            } catch (error) {
+                console.error('Error loading submissions detail:', error);
+                loading.innerHTML = 'Error loading submissions detail.';
+            }
+        }
+
+        async function showGeneratedPDFsDetail() {
+            const modal = document.getElementById('detail-modal');
+            const title = document.getElementById('detail-modal-title');
+            const content = document.getElementById('detail-modal-content');
+            const loading = document.getElementById('detail-modal-loading');
+
+            title.textContent = 'Generated PDFs Details';
+            modal.classList.add('show');
+            loading.style.display = 'block';
+            content.innerHTML = '';
+
+            try {
+                const submissionsSnapshot = await window.firebaseApp.collection('pdf_submissions').where('status', '==', 'generated').get();
+                const generatedPDFs = [];
+
+                submissionsSnapshot.forEach(doc => {
+                    const data = doc.data();
+                    generatedPDFs.push({ id: doc.id, ...data });
+                });
+
+                loading.style.display = 'none';
+
+                const projectTypes = new Set(generatedPDFs.map(p => p.projectType)).size;
+                const avgTime = generatedPDFs.length > 0 ?
+                    Math.round(generatedPDFs.reduce((sum, p) => {
+                        const submitted = new Date(p.submittedAt.seconds * 1000);
+                        const generated = new Date(p.generatedAt.seconds * 1000);
+                        return sum + (generated - submitted);
+                    }, 0) / generatedPDFs.length / (1000 * 60 * 60)) : 0;
+
+                content.innerHTML = `
+                    <div class="detail-stats">
+                        <div class="detail-stat-card">
+                            <h4>${generatedPDFs.length}</h4>
+                            <p>Generated PDFs</p>
+                        </div>
+                        <div class="detail-stat-card">
+                            <h4>${projectTypes}</h4>
+                            <p>Project Types</p>
+                        </div>
+                        <div class="detail-stat-card">
+                            <h4>${avgTime}h</h4>
+                            <p>Avg Processing Time</p>
+                        </div>
+                    </div>
+                    <div class="detail-table-container">
+                        <table class="detail-table">
+                            <thead>
+                                <tr>
+                                    <th>Project Code</th>
+                                    <th>Type</th>
+                                    <th>Location</th>
+                                    <th>Generated Date</th>
+                                    <th>Processing Time</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                ${generatedPDFs.map(pdf => {
+                                    const submitted = new Date(pdf.submittedAt.seconds * 1000);
+                                    const generated = new Date(pdf.generatedAt.seconds * 1000);
+                                    const processingTime = Math.round((generated - submitted) / (1000 * 60 * 60 * 24));
+                                    return `
+                                        <tr>
+                                            <td>${pdf.projectCode || 'N/A'}</td>
+                                            <td>${pdf.projectType || 'N/A'}</td>
+                                            <td>${(pdf.location || '').substring(0, 25)}...</td>
+                                            <td>${generated.toLocaleDateString()}</td>
+                                            <td>${processingTime} day${processingTime !== 1 ? 's' : ''}</td>
+                                            <td>
+                                                <button class="btn btn-info" onclick="event.stopPropagation(); downloadPDF('${pdf.id}', '${(pdf.projectCode || '').replace(/'/g, "\\'")}')">Download</button>
+                                                <button class="btn btn-secondary" onclick="event.stopPropagation(); regeneratePDF('${pdf.id}', '${(pdf.projectCode || '').replace(/'/g, "\\'")}', '${(pdf.projectType || '').replace(/'/g, "\\'")}', '${(pdf.location || '').replace(/'/g, "\\'")}', ${pdf.latitude}, ${pdf.longitude}, '${(pdf.deceasedName || '').replace(/'/g, "\\'")}')">Regenerate</button>
+                                            </td>
+                                        </tr>
+                                    `;
+                                }).join('')}
+                            </tbody>
+                        </table>
+                    </div>
+                `;
+
+            } catch (error) {
+                console.error('Error loading generated PDFs detail:', error);
+                loading.innerHTML = 'Error loading generated PDFs detail.';
+            }
+        }
+
+        function closeDetailModal() {
+            const modal = document.getElementById('detail-modal');
+            modal.classList.remove('show');
+        }
+
+        // PDF Report Generation Functions
+        async function downloadUsersReport() {
+            showAlert('Generating Total Users Report...', 'info');
+
+            try {
+                const usersSnapshot = await window.firebaseApp.collection('users').orderBy('createdAt', 'desc').get();
+                const users = [];
+
+                usersSnapshot.forEach(doc => {
+                    const user = { id: doc.id, ...doc.data() };
+                    users.push(user);
+                });
+
+                const doc = new window.jsPDF();
+                const pageWidth = doc.internal.pageSize.getWidth();
+                const pageHeight = doc.internal.pageSize.getHeight();
+                let yPosition = 20;
+
+                // Header
+                doc.setFontSize(20);
+                doc.setTextColor(102, 126, 234);
+                doc.text('Quba Foundation - Total Users Report', pageWidth / 2, yPosition, { align: 'center' });
+                yPosition += 15;
+
+                doc.setFontSize(12);
+                doc.setTextColor(0, 0, 0);
+                doc.text(`Generated on: ${new Date().toLocaleDateString()}`, pageWidth / 2, yPosition, { align: 'center' });
+                yPosition += 15;
+
+                doc.text(`Total Users: ${users.length}`, 20, yPosition);
+                yPosition += 20;
+
+                // Table headers
+                doc.setFontSize(10);
+                doc.setFillColor(248, 250, 252);
+                doc.rect(20, yPosition - 5, pageWidth - 40, 10, 'F');
+                doc.setTextColor(0, 0, 0);
+                doc.text('Name', 25, yPosition + 2);
+                doc.text('Email', 80, yPosition + 2);
+                doc.text('Role', 140, yPosition + 2);
+                doc.text('Status', 170, yPosition + 2);
+                doc.text('Created', 200, yPosition + 2);
+                yPosition += 15;
+
+                // Table data
+                users.forEach((user, index) => {
+                    if (yPosition > pageHeight - 20) {
+                        doc.addPage();
+                        yPosition = 20;
+                    }
+
+                    const name = (user.displayName || 'N/A').substring(0, 20);
+                    const email = (user.email || 'N/A').substring(0, 30);
+                    const role = user.role || 'user';
+                    const status = user.isActive !== false ? 'Active' : 'Inactive';
+                    const created = user.createdAt ? new Date(user.createdAt.seconds * 1000).toLocaleDateString() : 'N/A';
+
+                    doc.text(name, 25, yPosition);
+                    doc.text(email, 80, yPosition);
+                    doc.text(role, 140, yPosition);
+                    doc.text(status, 170, yPosition);
+                    doc.text(created, 200, yPosition);
+                    yPosition += 8;
+                });
+
+                // Download
+                doc.save('total_users_report.pdf');
+                showAlert('Total Users Report downloaded successfully!', 'success');
+
+            } catch (error) {
+                console.error('Error generating users report:', error);
+                showAlert('Error generating report.', 'error');
+            }
+        }
+
+        async function downloadActiveUsersReport() {
+            showAlert('Generating Active Users Report...', 'info');
+
+            try {
+                const usersSnapshot = await window.firebaseApp.collection('users').get();
+                const activeUsers = [];
+
+                usersSnapshot.forEach(doc => {
+                    const user = { id: doc.id, ...doc.data() };
+                    if (user.isActive !== false) {
+                        activeUsers.push(user);
+                    }
+                });
+
+                const doc = new window.jsPDF();
+                const pageWidth = doc.internal.pageSize.getWidth();
+                let yPosition = 20;
+
+                // Header
+                doc.setFontSize(20);
+                doc.setTextColor(72, 187, 120);
+                doc.text('Quba Foundation - Active Users Report', pageWidth / 2, yPosition, { align: 'center' });
+                yPosition += 15;
+
+                doc.setFontSize(12);
+                doc.setTextColor(0, 0, 0);
+                doc.text(`Generated on: ${new Date().toLocaleDateString()}`, pageWidth / 2, yPosition, { align: 'center' });
+                yPosition += 15;
+
+                doc.text(`Active Users: ${activeUsers.length}`, 20, yPosition);
+                yPosition += 20;
+
+                // Table headers
+                doc.setFontSize(10);
+                doc.setFillColor(240, 255, 244);
+                doc.rect(20, yPosition - 5, pageWidth - 40, 10, 'F');
+                doc.setTextColor(0, 0, 0);
+                doc.text('Name', 25, yPosition + 2);
+                doc.text('Email', 80, yPosition + 2);
+                doc.text('Role', 140, yPosition + 2);
+                doc.text('Last Login', 170, yPosition + 2);
+                yPosition += 15;
+
+                // Table data
+                activeUsers.forEach(user => {
+                    if (yPosition > 270) {
+                        doc.addPage();
+                        yPosition = 20;
+                    }
+
+                    const name = (user.displayName || 'N/A').substring(0, 20);
+                    const email = (user.email || 'N/A').substring(0, 30);
+                    const role = user.role || 'user';
+                    const lastLogin = user.lastLogin ? new Date(user.lastLogin.seconds * 1000).toLocaleDateString() : 'Never';
+
+                    doc.text(name, 25, yPosition);
+                    doc.text(email, 80, yPosition);
+                    doc.text(role, 140, yPosition);
+                    doc.text(lastLogin, 170, yPosition);
+                    yPosition += 8;
+                });
+
+                doc.save('active_users_report.pdf');
+                showAlert('Active Users Report downloaded successfully!', 'success');
+
+            } catch (error) {
+                console.error('Error generating active users report:', error);
+                showAlert('Error generating report.', 'error');
+            }
+        }
+
+        async function downloadSubmissionsReport() {
+            showAlert('Generating Submissions Report...', 'info');
+
+            try {
+                const submissionsSnapshot = await window.firebaseApp.collection('pdf_submissions').orderBy('submittedAt', 'desc').get();
+                const submissions = [];
+
+                submissionsSnapshot.forEach(doc => {
+                    const data = doc.data();
+                    submissions.push({ id: doc.id, ...data });
+                });
+
+                const doc = new window.jsPDF();
+                const pageWidth = doc.internal.pageSize.getWidth();
+                let yPosition = 20;
+
+                // Header
+                doc.setFontSize(20);
+                doc.setTextColor(66, 153, 225);
+                doc.text('Quba Foundation - PDF Submissions Report', pageWidth / 2, yPosition, { align: 'center' });
+                yPosition += 15;
+
+                doc.setFontSize(12);
+                doc.setTextColor(0, 0, 0);
+                doc.text(`Generated on: ${new Date().toLocaleDateString()}`, pageWidth / 2, yPosition, { align: 'center' });
+                yPosition += 15;
+
+                doc.text(`Total Submissions: ${submissions.length}`, 20, yPosition);
+                yPosition += 20;
+
+                // Table headers
+                doc.setFontSize(10);
+                doc.setFillColor(235, 248, 255);
+                doc.rect(20, yPosition - 5, pageWidth - 40, 10, 'F');
+                doc.setTextColor(0, 0, 0);
+                doc.text('Project Code', 25, yPosition + 2);
+                doc.text('Type', 70, yPosition + 2);
+                doc.text('Location', 110, yPosition + 2);
+                doc.text('Status', 160, yPosition + 2);
+                doc.text('Date', 185, yPosition + 2);
+                yPosition += 15;
+
+                // Table data
+                submissions.forEach(submission => {
+                    if (yPosition > 270) {
+                        doc.addPage();
+                        yPosition = 20;
+                    }
+
+                    const code = (submission.projectCode || 'N/A').substring(0, 15);
+                    const type = (submission.projectType || 'N/A').substring(0, 20);
+                    const location = (submission.location || 'N/A').substring(0, 25);
+                    const status = submission.status || 'pending';
+                    const date = submission.submittedAt ? new Date(submission.submittedAt.seconds * 1000).toLocaleDateString() : 'N/A';
+
+                    doc.text(code, 25, yPosition);
+                    doc.text(type, 70, yPosition);
+                    doc.text(location, 110, yPosition);
+                    doc.text(status, 160, yPosition);
+                    doc.text(date, 185, yPosition);
+                    yPosition += 8;
+                });
+
+                doc.save('submissions_report.pdf');
+                showAlert('Submissions Report downloaded successfully!', 'success');
+
+            } catch (error) {
+                console.error('Error generating submissions report:', error);
+                showAlert('Error generating report.', 'error');
+            }
+        }
+
+        async function downloadGeneratedPDFsReport() {
+            showAlert('Generating Generated PDFs Report...', 'info');
+
+            try {
+                const submissionsSnapshot = await window.firebaseApp.collection('pdf_submissions').where('status', '==', 'generated').get();
+                const generatedPDFs = [];
+
+                submissionsSnapshot.forEach(doc => {
+                    const data = doc.data();
+                    generatedPDFs.push({ id: doc.id, ...data });
+                });
+
+                const doc = new window.jsPDF();
+                const pageWidth = doc.internal.pageSize.getWidth();
+                let yPosition = 20;
+
+                // Header
+                doc.setFontSize(20);
+                doc.setTextColor(229, 62, 62);
+                doc.text('Quba Foundation - Generated PDFs Report', pageWidth / 2, yPosition, { align: 'center' });
+                yPosition += 15;
+
+                doc.setFontSize(12);
+                doc.setTextColor(0, 0, 0);
+                doc.text(`Generated on: ${new Date().toLocaleDateString()}`, pageWidth / 2, yPosition, { align: 'center' });
+                yPosition += 15;
+
+                doc.text(`Generated PDFs: ${generatedPDFs.length}`, 20, yPosition);
+                yPosition += 20;
+
+                // Table headers
+                doc.setFontSize(10);
+                doc.setFillColor(255, 245, 245);
+                doc.rect(20, yPosition - 5, pageWidth - 40, 10, 'F');
+                doc.setTextColor(0, 0, 0);
+                doc.text('Project Code', 25, yPosition + 2);
+                doc.text('Type', 70, yPosition + 2);
+                doc.text('Location', 110, yPosition + 2);
+                doc.text('Generated Date', 160, yPosition + 2);
+                yPosition += 15;
+
+                // Table data
+                generatedPDFs.forEach(pdf => {
+                    if (yPosition > 270) {
+                        doc.addPage();
+                        yPosition = 20;
+                    }
+
+                    const code = (pdf.projectCode || 'N/A').substring(0, 15);
+                    const type = (pdf.projectType || 'N/A').substring(0, 20);
+                    const location = (pdf.location || 'N/A').substring(0, 25);
+                    const generatedDate = pdf.generatedAt ? new Date(pdf.generatedAt.seconds * 1000).toLocaleDateString() : 'N/A';
+
+                    doc.text(code, 25, yPosition);
+                    doc.text(type, 70, yPosition);
+                    doc.text(location, 110, yPosition);
+                    doc.text(generatedDate, 160, yPosition);
+                    yPosition += 8;
+                });
+
+                doc.save('generated_pdfs_report.pdf');
+                showAlert('Generated PDFs Report downloaded successfully!', 'success');
+
+            } catch (error) {
+                console.error('Error generating generated PDFs report:', error);
+                showAlert('Error generating report.', 'error');
+            }
+        }
+    </script>
+</body>
+
+</html>
